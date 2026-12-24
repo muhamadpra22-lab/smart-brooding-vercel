@@ -1,0 +1,875 @@
+<!doctype html>
+<html lang="id" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Smart Brooding System — Dashboard</title>
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<script src="https://unpkg.com/mqtt/dist/mqtt.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.js"></script>
+<style>
+:root{
+  --bg:#E6F0D8;
+  --text:#1B2618;
+  --muted:#4D6147;
+  --line:rgba(27,38,24,.12);
+  --glass:rgba(244,249,232,.56);
+  --glass-strong:rgba(248,252,238,.74);
+  --glass-border:rgba(255,255,255,.72);
+  --glass-shine:inset 0 1px 0 rgba(255,255,255,.85);
+  --shadow:0 16px 40px rgba(28,48,22,.12),0 2px 8px rgba(28,48,22,.05);
+  --scrim:linear-gradient(150deg,rgba(232,243,214,.74) 0%,rgba(220,234,200,.52) 48%,rgba(249,239,190,.74) 100%);
+  --pri:#B45309;
+  --pri-soft:rgba(217,119,6,.16);
+  --accent:#2E7D32;
+  --accent-soft:rgba(46,125,50,.15);
+  --safe:#1F9D55;
+  --warn:#D97706;
+  --danger:#DC2626;
+  --pill-bg:rgba(255,255,255,.46);
+  --rail-w:64px;
+  color-scheme:light;
+}
+[data-theme=dark]{
+  --bg:#0E1610;
+  --text:#EDF4EA;
+  --muted:#9EB499;
+  --line:rgba(210,236,195,.14);
+  --glass:rgba(19,31,22,.56);
+  --glass-strong:rgba(23,37,27,.76);
+  --glass-border:rgba(210,236,195,.20);
+  --glass-shine:inset 0 1px 0 rgba(235,248,226,.14);
+  --shadow:0 18px 46px rgba(0,0,0,.44),0 2px 10px rgba(0,0,0,.28);
+  --scrim:linear-gradient(150deg,rgba(12,21,15,.82) 0%,rgba(16,27,19,.58) 50%,rgba(34,32,14,.76) 100%);
+  --pri:#FBBF24;
+  --pri-soft:rgba(251,191,36,.16);
+  --accent:#4ADE80;
+  --accent-soft:rgba(74,222,128,.16);
+  --safe:#4ADE80;
+  --warn:#FBBF24;
+  --danger:#F87171;
+  --pill-bg:rgba(255,255,255,.08);
+  color-scheme:dark;
+}
+*{box-sizing:border-box}
+html,body{margin:0;min-height:100vh}
+body{
+  background:var(--bg);color:var(--text);
+  font:13.5px/1.48 'Plus Jakarta Sans',Inter,system-ui,sans-serif;
+  font-variant-numeric:tabular-nums;
+  transition:background .35s,color .35s;
+  overflow-x:hidden;
+}
+
+/* ===== Fullscreen Organic Background (matching video reference) ===== */
+.bg-photo{
+  position:fixed;inset:0;z-index:-2;pointer-events:none;
+  background:url('/assets/bg-chick.jpg') center/cover no-repeat;
+  transform:scale(1.03);filter:saturate(1.1) contrast(1.04);
+}
+.bg-scrim{
+  position:fixed;inset:0;z-index:-1;pointer-events:none;
+  background:var(--scrim);
+  backdrop-filter:blur(7px);-webkit-backdrop-filter:blur(7px);
+  transition:background .35s;
+}
+
+/* ===== Main Spatial Shell ===== */
+.shell{
+  display:grid;
+  grid-template-columns:var(--rail-w) minmax(0,1fr);
+  gap:16px;
+  min-height:100vh;
+  padding:16px;
+  max-width:1520px;
+  margin:0 auto;
+}
+
+/* ===== Slim Floating Icon Rail (left) ===== */
+.rail{
+  position:sticky;top:16px;height:calc(100vh - 32px);
+  display:flex;flex-direction:column;align-items:center;gap:12px;
+  padding:14px 10px;border-radius:26px;
+  background:var(--glass);backdrop-filter:blur(24px) saturate(160%);-webkit-backdrop-filter:blur(24px) saturate(160%);
+  border:1px solid var(--glass-border);box-shadow:var(--shadow),var(--glass-shine);
+}
+.brand-logo{
+  width:42px;height:42px;border-radius:14px;overflow:hidden;flex:none;
+  background:var(--glass-strong);border:1px solid var(--glass-border);
+  box-shadow:0 4px 14px rgba(0,0,0,.14);display:grid;place-items:center;
+}
+.brand-logo img{width:100%;height:100%;object-fit:cover;display:block}
+.rail-nav{display:flex;flex-direction:column;gap:8px;margin-top:8px;width:100%;align-items:center}
+.rail-btn{
+  width:42px;height:42px;border-radius:14px;display:grid;place-items:center;
+  color:var(--muted);text-decoration:none;position:relative;
+  border:1px solid transparent;transition:all .2s;cursor:pointer;background:transparent;
+}
+.rail-btn svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
+.rail-btn:hover{background:var(--pill-bg);color:var(--text)}
+.rail-btn.active{
+  background:var(--glass-strong);color:var(--accent);
+  border-color:var(--glass-border);box-shadow:0 6px 16px rgba(0,0,0,.10);
+}
+.rail-foot{margin-top:auto;display:flex;flex-direction:column;gap:8px;align-items:center}
+.rail-dot{width:10px;height:10px;border-radius:50%;background:var(--safe);box-shadow:0 0 0 0 rgba(74,222,128,.55);animation:pulse 1.8s infinite}
+.rail-dot.off{background:var(--danger);animation:none}
+@keyframes pulse{0%{box-shadow:0 0 0 0 rgba(74,222,128,.5)}70%{box-shadow:0 0 0 8px rgba(74,222,128,0)}100%{box-shadow:0 0 0 0 rgba(74,222,128,0)}}
+
+/* ===== Content Column ===== */
+.workspace{min-width:0;display:flex;flex-direction:column;gap:16px}
+
+/* ===== Top Floating Pill Bar ===== */
+.topbar{
+  display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;
+  padding:8px 10px 8px 14px;border-radius:999px;
+  background:var(--glass);backdrop-filter:blur(24px) saturate(160%);-webkit-backdrop-filter:blur(24px) saturate(160%);
+  border:1px solid var(--glass-border);box-shadow:var(--shadow),var(--glass-shine);
+}
+.top-tabs{display:flex;gap:4px;align-items:center;flex-wrap:wrap}
+.top-tab{
+  padding:8px 15px;border-radius:999px;text-decoration:none;
+  color:var(--muted);font-weight:600;font-size:12.5px;transition:all .2s;
+  border:1px solid transparent;white-space:nowrap;
+}
+.top-tab:hover{color:var(--text);background:var(--pill-bg)}
+.top-tab.active{
+  background:var(--glass-strong);color:var(--text);
+  border-color:var(--glass-border);box-shadow:0 4px 12px rgba(0,0,0,.08);
+}
+.top-actions{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.pill-btn{
+  display:inline-flex;align-items:center;gap:7px;padding:7px 13px;border-radius:999px;
+  border:1px solid var(--glass-border);background:var(--pill-bg);color:var(--text);
+  font-family:inherit;font-size:12px;font-weight:600;cursor:pointer;transition:transform .15s,background .2s;
+  text-decoration:none;
+}
+.pill-btn:hover{transform:translateY(-1px)}
+.pill-btn.on{background:var(--pri-soft);color:var(--pri);border-color:rgba(217,119,6,.36)}
+.seg{display:inline-flex;background:var(--pill-bg);border:1px solid var(--glass-border);border-radius:999px;padding:2px}
+.seg button{
+  border:0;background:none;padding:5px 11px;border-radius:999px;
+  font-family:inherit;font-weight:700;font-size:11px;color:var(--muted);cursor:pointer;
+}
+.seg button.on{background:var(--glass-strong);color:var(--text);box-shadow:0 2px 6px rgba(0,0,0,.1)}
+.badge{padding:6px 11px;border-radius:999px;font-weight:700;font-size:11px;letter-spacing:.06em;background:var(--accent-soft);color:var(--accent)}
+.badge.man{background:var(--pri-soft);color:var(--pri)}
+
+/* ===== Liquid Glass Card Base ===== */
+.glass-card{
+  background:var(--glass);backdrop-filter:blur(26px) saturate(165%);-webkit-backdrop-filter:blur(26px) saturate(165%);
+  border:1px solid var(--glass-border);border-radius:26px;
+  box-shadow:var(--shadow),var(--glass-shine);padding:20px;min-width:0;
+}
+
+/* ===== OVERVIEW (Spatial Hero + Callouts + Right Assistant + Bottom 3 Cards) ===== */
+.hero-stage{
+  display:grid;
+  grid-template-columns:minmax(0,1.42fr) minmax(300px,.92fr);
+  gap:16px;align-items:stretch;
+}
+.chick-stage{
+  position:relative;min-height:360px;border-radius:28px;overflow:hidden;
+  border:1px solid var(--glass-border);
+  background:
+    radial-gradient(circle at 46% 42%,rgba(251,191,36,.22),transparent 54%),
+    linear-gradient(180deg,rgba(255,255,255,.06),rgba(14,24,16,.24)),
+    url('/assets/bg-chick.jpg') center/cover no-repeat;
+  box-shadow:var(--shadow),var(--glass-shine);
+  display:flex;flex-direction:column;justify-content:space-between;padding:20px;
+}
+.chick-stage::after{
+  content:"";position:absolute;inset:0;pointer-events:none;
+  background:linear-gradient(90deg,rgba(12,20,14,.52) 0%,rgba(12,20,14,.14) 50%,rgba(12,20,14,.46) 100%);
+}
+.stage-top,.stage-mid,.stage-bot{position:relative;z-index:2}
+.stage-top{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;flex-wrap:wrap}
+.stage-title small{display:block;font-size:11px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:rgba(255,252,240,.85)}
+.stage-title h2{margin:4px 0 2px;font-size:28px;font-weight:800;letter-spacing:-.02em;color:#FFFDF7;text-shadow:0 4px 16px rgba(0,0,0,.35)}
+.stage-title p{margin:0;color:rgba(255,252,240,.92);font-size:12.5px;max-width:44ch;text-shadow:0 2px 8px rgba(0,0,0,.3)}
+
+.stage-mid{display:flex;justify-content:space-between;align-items:center;gap:14px;flex-wrap:wrap;margin:18px 0}
+.callout{
+  background:rgba(16,26,18,.52);backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px);
+  border:1px solid rgba(255,255,255,.28);border-radius:18px;padding:12px 15px;color:#FFFDF7;
+  min-width:170px;box-shadow:0 10px 24px rgba(0,0,0,.22);
+}
+.callout small{display:block;font-size:10.5px;letter-spacing:.06em;text-transform:uppercase;opacity:.82}
+.callout .c-val{font-size:26px;font-weight:800;letter-spacing:-.02em;margin:2px 0}
+.callout .c-sub{font-size:11.5px;opacity:.9}
+.callout-line{display:flex;align-items:center;gap:8px;margin-bottom:2px}
+.callout-dot{width:8px;height:8px;border-radius:50%;background:#4ADE80;box-shadow:0 0 10px #4ADE80}
+.callout-dot.warn{background:#FBBF24;box-shadow:0 0 10px #FBBF24}
+.callout-dot.danger{background:#F87171;box-shadow:0 0 10px #F87171}
+
+.stage-bot{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}
+.act-strip{display:flex;gap:8px;flex-wrap:wrap}
+.act-chip{
+  background:rgba(16,26,18,.56);backdrop-filter:blur(14px);
+  border:1px solid rgba(255,255,255,.24);border-radius:12px;padding:7px 12px;color:#FFFDF7;
+  font-size:11.5px;display:flex;align-items:center;gap:7px;
+}
+.act-chip b{font-size:12px;color:#FCD34D}
+.act-chip.on b{color:#4ADE80}
+.btn-danger-demo{
+  border:1px solid rgba(255,255,255,.35);background:rgba(220,38,38,.78);color:#fff;
+  padding:8px 14px;border-radius:999px;font-family:inherit;font-size:12px;font-weight:700;cursor:pointer;
+  backdrop-filter:blur(10px);transition:transform .15s,background .2s;
+}
+.btn-danger-demo:hover{transform:translateY(-1px);background:rgba(220,38,38,.92)}
+
+/* ===== Right Floating Assistant Card (with glowing orb) ===== */
+.assistant-card{display:flex;flex-direction:column;justify-content:space-between;gap:14px}
+.orb-wrap{display:flex;flex-direction:column;align-items:center;text-align:center;gap:10px;padding:10px 4px 4px}
+.glow-orb{
+  width:76px;height:76px;border-radius:50%;position:relative;
+  background:radial-gradient(circle at 35% 30%,#FEF9C3 0%,#86EFAC 38%,#22C55E 68%,#15803D 100%);
+  box-shadow:0 0 32px rgba(74,222,128,.55),0 0 60px rgba(251,191,36,.28),inset 0 2px 10px rgba(255,255,255,.75);
+  animation:orbFloat 4s ease-in-out infinite;
+}
+.glow-orb.warn{
+  background:radial-gradient(circle at 35% 30%,#FEF9C3 0%,#FCD34D 45%,#D97706 100%);
+  box-shadow:0 0 32px rgba(251,191,36,.6),inset 0 2px 10px rgba(255,255,255,.7);
+}
+.glow-orb.danger{
+  background:radial-gradient(circle at 35% 30%,#FEE2E2 0%,#F87171 45%,#B91C1C 100%);
+  box-shadow:0 0 36px rgba(248,113,113,.65),inset 0 2px 10px rgba(255,255,255,.7);
+}
+@keyframes orbFloat{0%,100%{transform:translateY(0)}50%{transform:translateY(-6px)}}
+.assistant-msg{font-size:13px;color:var(--text);font-weight:500;max-width:34ch;margin:0}
+.mini-kpis{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.mkpi{
+  background:var(--pill-bg);border:1px solid var(--glass-border);border-radius:16px;padding:12px 13px;
+}
+.mkpi small{display:block;font-size:11px;color:var(--muted);font-weight:600}
+.mkpi b{font-size:20px;font-weight:800;letter-spacing:-.02em}
+.mkpi span{display:block;font-size:11px;color:var(--muted);margin-top:2px}
+.pill-status{display:inline-block;padding:3px 9px;border-radius:999px;font-size:10.5px;font-weight:700}
+.p-safe{background:rgba(31,157,85,.18);color:#15803D}
+.p-warn{background:rgba(217,119,6,.20);color:#B45309}
+.p-danger{background:rgba(220,38,38,.18);color:#B91C1C}
+[data-theme=dark] .p-safe{color:#4ADE80}
+[data-theme=dark] .p-warn{color:#FBBF24}
+[data-theme=dark] .p-danger{color:#FCA5A5}
+.p-muted{background:var(--pill-bg);color:var(--muted)}
+
+/* ===== Bottom 3-Column Row (matching video reference) ===== */
+.bottom-row{
+  display:grid;
+  grid-template-columns:minmax(0,1.05fr) minmax(0,.95fr) minmax(0,1.15fr);
+  gap:16px;
+}
+.card-h{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:10px}
+.card-h h3{margin:0;font-size:15px;font-weight:700}
+.card-h a{color:var(--pri);font-size:12px;font-weight:700;text-decoration:none}
+
+.trend-pair{display:flex;flex-direction:column;gap:14px}
+.trend-item{background:var(--pill-bg);border:1px solid var(--glass-border);border-radius:16px;padding:12px 14px}
+.trend-top{display:flex;justify-content:space-between;align-items:center;font-size:12px;font-weight:600;color:var(--muted)}
+.trend-val{font-size:22px;font-weight:800;color:var(--text)}
+.spark{width:100%;height:50px;display:block;margin-top:6px;overflow:visible}
+.spark .ln{fill:none;stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round;vector-effect:non-scaling-stroke}
+#sp-t .ln{stroke:#D97706}#sp-h .ln{stroke:#0D9488}
+#sp-t .ar{fill:url(#gt)}#sp-h .ar{fill:url(#gh)}
+
+.radar-box{position:relative;height:210px}
+
+.log-list{display:flex;flex-direction:column;gap:8px}
+.log-item{
+  display:grid;grid-template-columns:auto 1fr auto;gap:10px;align-items:center;
+  padding:9px 11px;border-radius:14px;background:var(--pill-bg);border:1px solid var(--glass-border);
+  font-size:12px;
+}
+.log-item .t{color:var(--muted);font-weight:600;white-space:nowrap}
+.log-item .m{font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+
+/* ===== Sub-pages Grid & Forms ===== */
+.grid-2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
+.grid-3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px}
+.span-2{grid-column:span 2}
+.ctrl{display:flex;justify-content:space-between;align-items:center;gap:16px;padding:14px 0;border-bottom:1px solid var(--line)}
+.ctrl:last-of-type{border-bottom:0}
+.ctrl b{display:block;font-size:14px}.ctrl small{color:var(--muted);font-size:12px}
+.sw{position:relative;width:48px;height:28px;flex:none}
+.sw input{position:absolute;opacity:0;inset:0;margin:0;cursor:pointer;z-index:1}
+.sw span{position:absolute;inset:0;border-radius:999px;background:var(--line);transition:background .3s}
+.sw span::after{content:"";position:absolute;left:3px;top:3px;width:22px;height:22px;border-radius:50%;background:#fff;box-shadow:0 2px 6px rgba(0,0,0,.22);transition:transform .3s cubic-bezier(.4,0,.2,1)}
+.sw input:checked+span{background:var(--accent)}
+.sw input:checked+span::after{transform:translateX(20px)}
+.sw input:disabled+span{opacity:.4}
+.sp-row{display:flex;gap:12px;align-items:center;margin-top:14px}
+.sp-row input[type=range]{flex:1;accent-color:var(--pri)}
+.num,.date-inp{
+  padding:8px 12px;border-radius:12px;border:1px solid var(--glass-border);
+  background:var(--pill-bg);color:var(--text);font-family:inherit;font-weight:700;font-size:13.5px;
+}
+.num{width:96px}
+.big{font-size:38px;font-weight:800;letter-spacing:-.02em}
+.big small{font-size:15px;color:var(--muted)}
+.note{background:var(--pill-bg);border:1px solid var(--glass-border);border-radius:14px;padding:12px 14px;color:var(--muted);font-size:12px;margin-top:14px}
+.relay{display:flex;justify-content:space-between;align-items:center;padding:13px 0;border-bottom:1px solid var(--line)}
+.relay:last-child{border-bottom:0}
+.relay small{display:block;color:var(--muted);font-size:11.5px}
+.toolbar{display:flex;gap:10px;flex-wrap:wrap;align-items:center;justify-content:space-between;margin-bottom:14px}
+.chartbox{position:relative;height:360px}
+table{width:100%;border-collapse:collapse}
+th{text-align:left;color:var(--muted);font-weight:600;font-size:12px;padding:10px;border-bottom:1px solid var(--line)}
+td{padding:11px 10px;border-bottom:1px solid var(--line);vertical-align:middle}
+tr:last-child td{border-bottom:0}
+.mut{color:var(--muted)}
+.pins{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+.pin{background:var(--pill-bg);border:1px solid var(--glass-border);border-radius:16px;padding:14px}
+.pin .g{font-size:19px;font-weight:800;color:var(--pri)}
+.pin b{display:block;margin-top:2px}.pin small{color:var(--muted);font-size:11.5px}
+.flow{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.node{background:var(--pill-bg);border:1px solid var(--glass-border);border-radius:12px;padding:9px 13px;font-weight:600;font-size:12.5px}
+.kv{display:grid;grid-template-columns:auto 1fr;gap:8px 14px;font-size:12.5px}
+.kv span{color:var(--muted)}
+.page[hidden]{display:none}
+#toast{position:fixed;left:50%;bottom:24px;transform:translate(-50%,16px);background:var(--text);color:var(--bg);padding:10px 18px;border-radius:999px;font-weight:600;font-size:12.5px;opacity:0;pointer-events:none;transition:.25s;z-index:30;box-shadow:var(--shadow)}
+#toast.show{opacity:1;transform:translate(-50%,0)}
+
+@media(max-width:1120px){
+  .hero-stage,.bottom-row,.grid-3{grid-template-columns:1fr}
+  .grid-2{grid-template-columns:1fr}.span-2{grid-column:auto}
+  .pins{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+@media(max-width:720px){
+  .shell{grid-template-columns:1fr;padding:12px 12px 86px}
+  .rail{
+    position:fixed;left:12px;right:12px;bottom:12px;top:auto;height:auto;z-index:20;
+    flex-direction:row;justify-content:space-around;padding:8px 10px;border-radius:22px;
+  }
+  .brand-logo,.rail-foot{display:none}
+  .rail-nav{flex-direction:row;margin-top:0;justify-content:space-around;width:100%}
+  .topbar{border-radius:20px}
+  .pins{grid-template-columns:1fr}
+}
+</style>
+</head>
+<body>
+<div class="bg-photo" aria-hidden="true"></div>
+<div class="bg-scrim" aria-hidden="true"></div>
+
+<svg width="0" height="0" style="position:absolute">
+  <defs>
+    <linearGradient id="gt" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#D97706" stop-opacity=".35"/><stop offset="1" stop-color="#D97706" stop-opacity="0"/></linearGradient>
+    <linearGradient id="gh" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#0D9488" stop-opacity=".35"/><stop offset="1" stop-color="#0D9488" stop-opacity="0"/></linearGradient>
+  </defs>
+</svg>
+
+<div class="shell">
+  <!-- Slim Floating Icon Rail -->
+  <aside class="rail">
+    <a href="#dashboard" class="brand-logo" title="Smart Brooding System">
+      <img src="/assets/logo-chick.webp" alt="Logo Anak Ayam">
+    </a>
+    <nav class="rail-nav">
+      <a href="#dashboard" data-p="dashboard" class="rail-btn active" title="Overview"><svg viewBox="0 0 24 24"><path d="M3 3h7v9H3zM14 3h7v5h-7zM14 12h7v9h-7zM3 16h7v5H3z"/></svg></a>
+      <a href="#analytics" data-p="analytics" class="rail-btn" title="Analitik & Grafik"><svg viewBox="0 0 24 24"><path d="M3 3v18h18M7 14l4-4 3 3 5-6"/></svg></a>
+      <a href="#control" data-p="control" class="rail-btn" title="Kontrol Aktuator"><svg viewBox="0 0 24 24"><path d="M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3M1 14h6M9 8h6M17 16h6"/></svg></a>
+      <a href="#logs" data-p="logs" class="rail-btn" title="Log Peringatan"><svg viewBox="0 0 24 24"><path d="M9 6h12M9 12h12M9 18h12M4 6h.01M4 12h.01M4 18h.01"/></svg></a>
+      <a href="#docs" data-p="docs" class="rail-btn" title="Dokumentasi Hardware"><svg viewBox="0 0 24 24"><path d="M6 3h9l4 4v14H6zM9 12h7M9 16h7"/></svg></a>
+    </nav>
+    <div class="rail-foot">
+      <span class="rail-dot" id="rail-dot" title="Status ESP32"></span>
+      <a href="/legacy.html" class="rail-btn" title="Buka Tampilan Lama"><svg viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 3-6.7L3 8M3 3v5h5"/></svg></a>
+    </div>
+  </aside>
+
+  <!-- Main Workspace -->
+  <div class="workspace">
+    <!-- Top Floating Pill Bar -->
+    <header class="topbar">
+      <nav class="top-tabs">
+        <a href="#dashboard" data-p="dashboard" class="top-tab active">Overview</a>
+        <a href="#analytics" data-p="analytics" class="top-tab">Analitik</a>
+        <a href="#control" data-p="control" class="top-tab">Aktuator</a>
+        <a href="#logs" data-p="logs" class="top-tab">Log</a>
+        <a href="#docs" data-p="docs" class="top-tab">Hardware</a>
+      </nav>
+      <div class="top-actions">
+        <button class="pill-btn" id="esp"><span class="rail-dot" id="esp-dot" style="width:8px;height:8px"></span><span id="esp-txt">ESP32 Online</span></button>
+        <span class="badge" id="mode">AUTO</span>
+        <div class="seg" id="eco"><button data-v="normal" class="on">NORMAL</button><button data-v="eco">ECO</button></div>
+        <button class="pill-btn on" id="sim">Simulasi: ON</button>
+        <button class="pill-btn" id="theme" title="Ganti tema">🌙</button>
+      </div>
+    </header>
+
+    <!-- PAGE 1: OVERVIEW (Spatial Liquid Glass Layout) -->
+    <section class="page" id="page-dashboard">
+      <div class="hero-stage">
+        <!-- Spatial Chick Hero Stage with Floating Sensor Callouts -->
+        <div class="chick-stage">
+          <div class="stage-top">
+            <div class="stage-title">
+              <small id="mqtt-state">MQTT + Supabase</small>
+              <h2 id="hero-t">Kandang Aman</h2>
+              <p id="hero-m">Semua parameter berada dalam batas aman.</p>
+            </div>
+            <button class="btn-danger-demo" id="spike">⚡ Uji Bahaya</button>
+          </div>
+
+          <div class="stage-mid">
+            <div class="callout">
+              <div class="callout-line"><span class="callout-dot" id="dot-t"></span><small>Suhu Kandang · DHT11</small></div>
+              <div class="c-val"><span id="v-t">--</span> °C</div>
+              <div class="c-sub">Ideal 32.0 – 35.0 °C · <span id="lbl-t">Aman</span></div>
+            </div>
+            <div class="callout">
+              <div class="callout-line"><span class="callout-dot" id="dot-h"></span><small>Kelembapan Udara</small></div>
+              <div class="c-val"><span id="v-h">--</span> %</div>
+              <div class="c-sub">Acuan 60 – 70 %RH · <span id="lbl-h">Aman</span></div>
+            </div>
+          </div>
+
+          <div class="stage-bot">
+            <div class="act-strip">
+              <div class="act-chip" id="chip-heater">Pemanas (G13) <b id="h-heater">OFF</b></div>
+              <div class="act-chip" id="chip-exhaust">Exhaust (G26) <b id="h-exhaust">OFF</b></div>
+              <div class="act-chip" id="chip-intake">Intake (G27) <b id="h-intake">OFF</b></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Right Assistant Orb & 4 Gas/Status Mini Cards -->
+        <div class="glass-card assistant-card">
+          <div class="orb-wrap">
+            <div class="glow-orb" id="orb"></div>
+            <p class="assistant-msg" id="assistant-msg">Sistem Smart Brooding aktif memantau suhu, kelembapan, NH3, dan CH4 secara real-time.</p>
+          </div>
+          <div class="mini-kpis">
+            <div class="mkpi">
+              <small>Amonia · NH3</small>
+              <b id="gn-nh3">--</b> <small style="display:inline">ppm</small>
+              <span><span class="pill-status p-safe" id="p-n">Aman</span> ≤20 ppm</span>
+            </div>
+            <div class="mkpi">
+              <small>Metana · CH4</small>
+              <b id="gn-ch4">--</b> <small style="display:inline">ppm</small>
+              <span><span class="pill-status p-safe" id="p-c">Aman</span> &lt;500 ppm</span>
+            </div>
+            <div class="mkpi">
+              <small>Target Suhu Min</small>
+              <b id="kpi-sp">32.0°</b>
+              <span>Histeresis ±0.3 °C</span>
+            </div>
+            <div class="mkpi">
+              <small>Log Peringatan</small>
+              <b id="kpi-alerts">0</b>
+              <span>Kejadian tercatat</span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Bottom 3-Column Row -->
+      <div class="bottom-row" style="margin-top:16px">
+        <div class="glass-card">
+          <div class="card-h"><h3>Tren Suhu &amp; Kelembapan</h3><a href="#analytics">Detail →</a></div>
+          <div class="trend-pair">
+            <div class="trend-item">
+              <div class="trend-top"><span>Suhu (°C)</span><span class="trend-val" id="tr-t">--</span></div>
+              <svg class="spark" id="sp-t" viewBox="0 0 300 50" preserveAspectRatio="none"><path class="ar"/><path class="ln"/></svg>
+            </div>
+            <div class="trend-item">
+              <div class="trend-top"><span>Kelembapan (%RH)</span><span class="trend-val" id="tr-h">--</span></div>
+              <svg class="spark" id="sp-h" viewBox="0 0 300 50" preserveAspectRatio="none"><path class="ar"/><path class="ln"/></svg>
+            </div>
+          </div>
+        </div>
+
+        <div class="glass-card">
+          <div class="card-h"><h3>Indeks Kesehatan Kandang</h3><span class="pill-status p-safe" id="radar-pill">SAFE</span></div>
+          <div class="radar-box"><canvas id="radar"></canvas></div>
+        </div>
+
+        <div class="glass-card">
+          <div class="card-h"><h3>Log Peringatan Terbaru</h3><a href="#logs">Lihat semua →</a></div>
+          <div class="log-list" id="log-mini"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- PAGE 2: ANALYTICS -->
+    <section class="page" id="page-analytics" hidden>
+      <div class="glass-card" style="margin-bottom:16px">
+        <div class="toolbar">
+          <div class="seg" id="filter"><button data-f="all" class="on">Semua</button><button data-f="th">Suhu &amp; RH</button><button data-f="gas">Gas NH3 &amp; CH4</button></div>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
+            <input type="date" class="date-inp" id="db-date">
+            <button class="pill-btn on" id="load-db-btn">Muat Rekap DB</button>
+            <div class="seg" id="range"><button data-r="1" class="on">1M</button><button data-r="5">5M</button><button data-r="30">30M</button><button data-r="all">Semua</button></div>
+          </div>
+        </div>
+        <div class="chartbox"><canvas id="chart"></canvas></div>
+      </div>
+      <div class="glass-card">
+        <h3 style="margin:0 0 4px">Rekap Historis Per Jam (Supabase)</h3>
+        <p class="mut" style="margin:0 0 12px;font-size:12px" id="db-summary-meta">Pilih tanggal lalu klik Muat Rekap DB.</p>
+        <table><thead><tr><th>Jam</th><th>Rata2 Suhu</th><th>Rata2 RH</th><th>Rata2 NH3</th><th>Rata2 CH4</th><th>Alert</th></tr></thead>
+        <tbody id="db-summary-body"><tr><td colspan="6" class="mut">Belum dimuat.</td></tr></tbody></table>
+      </div>
+    </section>
+
+    <!-- PAGE 3: CONTROL -->
+    <section class="page" id="page-control" hidden>
+      <div class="grid-3">
+        <div class="glass-card span-2">
+          <h3 style="margin:0 0 4px">Mode &amp; Aktuator</h3>
+          <p class="mut" style="margin:0 0 10px;font-size:12px">Kontrol manual aktif saat Mode Manual Override = ON.</p>
+          <div class="ctrl"><div><b>Mode Manual Override</b><small>0 = Otomatis · 1 = Manual</small></div><label class="sw"><input type="checkbox" id="manual"><span></span></label></div>
+          <div class="ctrl"><div><b>Manual Pemanas (Heater)</b><small>GPIO 13 · relay aktif LOW</small></div><label class="sw"><input type="checkbox" id="m-heater"><span></span></label></div>
+          <div class="ctrl"><div><b>Manual Kipas Intake</b><small>GPIO 27 · relay aktif LOW</small></div><label class="sw"><input type="checkbox" id="m-intake"><span></span></label></div>
+          <div class="ctrl"><div><b>Manual Kipas Exhaust</b><small>GPIO 26 · relay aktif LOW</small></div><label class="sw"><input type="checkbox" id="m-exhaust"><span></span></label></div>
+          <div class="ctrl"><div><b>Mode Hemat (ECO)</b><small>Sampling 5 detik, bukan 2 detik</small></div><label class="sw"><input type="checkbox" id="eco-sw"><span></span></label></div>
+          <div class="note">Proteksi otomatis: saat status DANGER, pemanas dimatikan dan kedua kipas dinyalakan, meskipun mode manual aktif.</div>
+        </div>
+        <div style="display:flex;flex-direction:column;gap:16px">
+          <div class="glass-card">
+            <h3 style="margin:0 0 4px">Target Suhu Minimum</h3>
+            <p class="mut" style="margin:0 0 10px;font-size:12px">Rentang 25.0 – 36.0 °C · default 32.0 °C</p>
+            <div class="big"><span id="sp-val">32.0</span> <small>°C</small></div>
+            <div class="sp-row"><input type="range" id="sp-r" min="25" max="36" step="0.1" value="32"><input class="num" id="sp-n" type="number" min="25" max="36" step="0.1" value="32.0"></div>
+          </div>
+          <div class="glass-card">
+            <h3 style="margin:0 0 8px">Status Relay</h3>
+            <div id="relays"></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- PAGE 4: LOGS -->
+    <section class="page" id="page-logs" hidden>
+      <div class="glass-card">
+        <h3 style="margin:0 0 4px">Log Peringatan &amp; Aktuator</h3>
+        <p class="mut" style="margin:0 0 12px;font-size:12px">Dicatat saat status berubah atau aktuator berpindah.</p>
+        <table><thead><tr><th>Waktu</th><th>Variabel Pemicu</th><th>Status</th><th>Aksi Aktuator</th></tr></thead><tbody id="log-body"></tbody></table>
+      </div>
+    </section>
+
+    <!-- PAGE 5: HARDWARE DOCS -->
+    <section class="page" id="page-docs" hidden>
+      <div class="grid-2">
+        <div class="glass-card">
+          <h3 style="margin:0 0 6px">Arsitektur Sistem</h3>
+          <div class="flow"><div class="node">DHT11 · MQ-135 · MQ-4</div><span>→</span><div class="node">ESP32</div><span>→</span><div class="node">Relay LOW</div><span>→</span><div class="node">Heater &amp; Fans</div></div>
+          <div class="flow" style="margin-top:10px"><div class="node">SAFE / WARN / DANGER</div><span>→</span><div class="node">LED H/K/M</div><span>+</span><div class="node">OLED I²C</div></div>
+        </div>
+        <div class="glass-card">
+          <h3 style="margin:0 0 8px">Ambang Batas &amp; Pembagi Tegangan</h3>
+          <div class="kv"><span>Suhu ideal</span><b>32.0 – 35.0 °C</b><span>RH</span><b>60 – 70 %</b><span>NH3</span><b>≤20 · 20–25 · &gt;25 ppm</b><span>CH4</span><b>&lt;500 · 500–999 · ≥1000 ppm</b><span>R1 / R2</span><b>10 kΩ / 20 kΩ (≈ 3.33 V)</b></div>
+        </div>
+        <div class="glass-card span-2">
+          <h3 style="margin:0 0 10px">Pemetaan Pin ESP32</h3>
+          <div class="pins">
+            <div class="pin"><div class="g">GPIO 4</div><b>DHT11</b><small>Input · suhu &amp; RH</small></div>
+            <div class="pin"><div class="g">GPIO 34</div><b>MQ-135</b><small>Input ADC · NH3</small></div>
+            <div class="pin"><div class="g">GPIO 35</div><b>MQ-4</b><small>Input ADC · CH4</small></div>
+            <div class="pin"><div class="g">GPIO 13</div><b>Relay Heater</b><small>Output · aktif LOW</small></div>
+            <div class="pin"><div class="g">GPIO 26</div><b>Relay Exhaust</b><small>Output · aktif LOW</small></div>
+            <div class="pin"><div class="g">GPIO 27</div><b>Relay Intake</b><small>Output · aktif LOW</small></div>
+            <div class="pin"><div class="g">GPIO 18</div><b>LED Hijau</b><small>Output · SAFE</small></div>
+            <div class="pin"><div class="g">GPIO 19</div><b>LED Kuning</b><small>Output · WARN</small></div>
+            <div class="pin"><div class="g">GPIO 23</div><b>LED Merah</b><small>Output · DANGER</small></div>
+            <div class="pin"><div class="g">GPIO 21</div><b>OLED SDA</b><small>I²C</small></div>
+            <div class="pin"><div class="g">GPIO 22</div><b>OLED SCL</b><small>I²C</small></div>
+          </div>
+        </div>
+      </div>
+    </section>
+  </div>
+</div>
+
+<div id="toast"></div>
+
+<script>
+const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
+const PAGES=['dashboard','analytics','control','logs','docs'];
+const SL={SAFE:0,WARN:1,DANGER:2},LT=['Aman','Waspada','Bahaya'],CLS=['p-safe','p-warn','p-danger'],DC=['','warn','danger'];
+const STAT=['Kandang Aman','Perlu Perhatian','Kondisi Bahaya'];
+const RN={heater:'Pemanas (GPIO 13)',exhaust:'Exhaust Fan (GPIO 26)',intake:'Intake Fan (GPIO 27)'},NM={heater:'Pemanas',exhaust:'Exhaust',intake:'Intake'};
+const S={online:true,sim:true,eco:false,manual:false,sp:32,hs:false,
+ man:{heater:false,intake:false,exhaust:false},act:{heater:false,intake:false,exhaust:false},prev:{heater:false,intake:false,exhaust:false},
+ v:{t:33.1,rh:64,nh3:12,ch4:300},hist:[],logs:[],spike:0,range:'1',filter:'all',status:'SAFE',issues:[],prevStatus:'SAFE',page:'dashboard',timer:null,tt:null,dirty:true};
+const AMB=30.5,rnd=a=>(Math.random()*2-1)*a,cl=(x,a,b)=>Math.min(b,Math.max(a,x));
+
+/* Supabase */
+const SUPABASE_URL="https://jriylgyfnnvfxxdatgkx.supabase.co";
+const SUPABASE_ANON_KEY="sb_publishable_uWHnZF25Zh-jomsAqtfiFQ_KvASXlEV";
+const supabaseClient=window.supabase?window.supabase.createClient(SUPABASE_URL,SUPABASE_ANON_KEY):null;
+let lastDbInsertMs=0,lastLoggedStatus="";
+
+/* MQTT */
+const MQTT_WSS_URL="wss://broker.emqx.io:8084/mqtt";
+const TOPIC_TELEMETRY="kandang-doc/telemetri",TOPIC_CONTROL="kandang-doc/kontrol",TOPIC_STATUS="kandang-doc/status";
+const mqttClient=window.mqtt?mqtt.connect(MQTT_WSS_URL,{clientId:"web-brooding-doc-"+Math.random().toString(16).slice(2,8),clean:true,reconnectPeriod:4000}):null;
+function setMqttLabel(txt){const el=$('#mqtt-state');if(el)el.textContent=txt;}
+
+function publishControlState(){
+ if(!mqttClient||!mqttClient.connected)return;
+ mqttClient.publish(TOPIC_CONTROL,JSON.stringify({
+  manualMode:S.manual?1:0,manualHeater:S.man.heater?1:0,
+  manualFans:(S.man.intake||S.man.exhaust)?1:0,
+  manualIntake:S.man.intake?1:0,manualExhaust:S.man.exhaust?1:0,
+  ecoMode:S.eco?1:0,tempMinSafe:Number(S.sp)
+ }));
+}
+async function saveTelemetryToSupabase(d){
+ if(!supabaseClient)return;
+ const now=Date.now(),st=d.status||S.status;
+ if(now-lastDbInsertMs<15000&&st===lastLoggedStatus)return;
+ lastDbInsertMs=now;lastLoggedStatus=st;
+ const {error}=await supabaseClient.from('telemetry_logs').insert([{
+  temp_c:Number(d.temp),humidity_rh:Number(d.hum),nh3_ppm:Number(d.nh3),ch4_ppm:Number(d.ch4),
+  status:st,alert_msg:d.alert||'',fault_sensor:d.faultSensor||'',wifi_ok:d.wifiOk!==false,
+  heater_on:Number(d.heater)===1,fans_on:(Number(d.fans)===1||Number(d.exhaust)===1||Number(d.intake)===1),
+  manual_mode:Number(d.manualMode)===1,eco_mode:Number(d.ecoMode)===1,target_temp_min:Number(d.tempMinSafe??S.sp)
+ }]);
+ if(error)console.warn('Supabase:',error.message);
+}
+async function fetchHourlySummary(dateStr){
+ if(!supabaseClient)return[];
+ const {data,error}=await supabaseClient.from('telemetry_logs')
+  .select('recorded_at,temp_c,humidity_rh,nh3_ppm,ch4_ppm,status')
+  .gte('recorded_at',`${dateStr}T00:00:00.000Z`).lte('recorded_at',`${dateStr}T23:59:59.999Z`)
+  .order('recorded_at',{ascending:true});
+ if(error||!data)return[];
+ const b={};
+ for(const r of data){
+  const k=String(new Date(r.recorded_at).getHours()).padStart(2,'0')+':00';
+  if(!b[k])b[k]={hour:k,n:0,t:0,rh:0,nh3:0,ch4:0,alerts:0};
+  b[k].n++;b[k].t+=+r.temp_c||0;b[k].rh+=+r.humidity_rh||0;b[k].nh3+=+r.nh3_ppm||0;b[k].ch4+=+r.ch4_ppm||0;
+  if(r.status!=='SAFE')b[k].alerts++;
+ }
+ return Object.values(b).map(x=>({hour:x.hour,avgTemp:(x.t/x.n).toFixed(1),avgHum:(x.rh/x.n).toFixed(1),avgNh3:(x.nh3/x.n).toFixed(1),avgCh4:Math.round(x.ch4/x.n),alerts:x.alerts}));
+}
+function applyLiveMqttTelemetry(rawText){
+ let d;try{d=JSON.parse(rawText);}catch{return;}
+ S.sim=false;S.online=true;
+ if(d.temp!=null)S.v.t=Number(d.temp);if(d.hum!=null)S.v.rh=Number(d.hum);
+ if(d.nh3!=null)S.v.nh3=Number(d.nh3);if(d.ch4!=null)S.v.ch4=Number(d.ch4);
+ if(d.tempMinSafe!=null)S.sp=Number(d.tempMinSafe);
+ if(d.manualMode!=null)S.manual=Number(d.manualMode)===1;
+ if(d.ecoMode!=null)S.eco=Number(d.ecoMode)===1;
+ S.act={heater:Number(d.heater)===1,exhaust:d.exhaust!=null?Number(d.exhaust)===1:Number(d.fans)===1,intake:d.intake!=null?Number(d.intake)===1:Number(d.fans)===1};
+ S.status=['SAFE','WARN','DANGER'].includes(d.status)?d.status:(S.v.nh3>25||S.v.ch4>=1000?'DANGER':(S.v.nh3>20||S.v.ch4>=500?'WARN':'SAFE'));
+ S.issues=[d.alert||(d.faultSensor?'Fault: '+d.faultSensor:'Telemetri MQTT aktif')];
+ S.hist.push({ts:Date.now(),t:S.v.t,rh:S.v.rh,nh3:S.v.nh3,ch4:S.v.ch4});
+ if(S.hist.length>1800)S.hist.shift();
+ evalLog();if(S.page==='analytics')updateChart();render();saveTelemetryToSupabase(d);
+}
+if(mqttClient){
+ mqttClient.on('connect',()=>{setMqttLabel('MQTT terhubung · Supabase');mqttClient.subscribe([TOPIC_TELEMETRY,TOPIC_STATUS]);});
+ mqttClient.on('reconnect',()=>setMqttLabel('Reconnect MQTT...'));
+ mqttClient.on('offline',()=>setMqttLabel('MQTT offline'));
+ mqttClient.on('message',(topic,msg)=>{
+  const txt=msg.toString();
+  if(topic===TOPIC_STATUS){S.online=txt==='online';render();return;}
+  if(topic===TOPIC_TELEMETRY)applyLiveMqttTelemetry(txt);
+ });
+}
+
+/* Physics & Control */
+function physics(){
+ const v=S.v,a=S.act;
+ v.t=cl(v.t+(a.heater?.12:-.04)-(a.exhaust?.05:0)-(a.intake?.03:0)+(AMB-v.t)*.02+rnd(.06),24,40);
+ v.rh=cl(v.rh+(a.exhaust||a.intake?-.5:.15)+(a.heater?-.2:.1)+(64-v.rh)*.03+rnd(.6),40,88);
+ v.nh3=cl(v.nh3+.1+(S.spike>0?1.2:0)-(a.exhaust?.35:0)-(a.intake?.15:0)-v.nh3*.004+rnd(.15),0,45);
+ v.ch4=cl(v.ch4+1.3+(S.spike>0?30:0)-(a.exhaust?4:0)-(a.intake?1.5:0)-v.ch4*.003+rnd(6),50,1500);
+ if(S.spike>0)S.spike--;
+}
+function control(){
+ const v=S.v;
+ if(v.t<S.sp-.3)S.hs=true;else if(v.t>S.sp+.3)S.hs=false;
+ const I=[];let lv=0;
+ const f=(c,m,l)=>{if(c){I.push(m);lv=Math.max(lv,l);}};
+ f(v.t<28||v.t>37,'Suhu kritis',2);
+ f(v.t>=28&&v.t<=37&&(v.t<32||v.t>35),'Suhu di luar acuan 32–35 °C',1);
+ f(v.rh<60||v.rh>70,'RH di luar acuan 60–70%',1);
+ f(v.nh3>25,'NH3 bahaya (> 25 ppm)',2);
+ f(v.nh3>20&&v.nh3<=25,'NH3 waspada (20–25 ppm)',1);
+ f(v.ch4>=1000,'CH4 bahaya (≥ 1000 ppm)',2);
+ f(v.ch4>=500&&v.ch4<1000,'CH4 waspada (500–999 ppm)',1);
+ S.status=['SAFE','WARN','DANGER'][lv];
+ S.issues=I.length?I:['Semua parameter berada dalam batas aman'];
+ let w={heater:S.hs,exhaust:v.nh3>20||v.ch4>=500||v.t>35.5||v.rh>70,intake:v.rh>70||v.t>35};
+ if(S.manual)w={...S.man};
+ if(S.status==='DANGER')w={heater:false,exhaust:true,intake:true};
+ S.act=w;
+}
+function evalLog(){
+ const ch=['heater','intake','exhaust'].filter(k=>S.prev[k]!==S.act[k]);
+ if(S.status!==S.prevStatus||ch.length){
+  S.logs.unshift({ts:Date.now(),trig:S.issues[0],st:S.status,act:ch.length?ch.map(k=>NM[k]+' '+(S.act[k]?'ON':'OFF')).join(' · '):'—'});
+  if(S.logs.length>200)S.logs.pop();
+  S.dirty=true;
+ }
+ S.prevStatus=S.status;S.prev={...S.act};
+}
+function tick(){
+ physics();control();
+ S.hist.push({ts:Date.now(),t:S.v.t,rh:S.v.rh,nh3:S.v.nh3,ch4:S.v.ch4});
+ if(S.hist.length>1800)S.hist.shift();
+ evalLog();
+}
+
+/* Sparklines */
+function spark(sel,key){
+ const d=S.hist.slice(-40);if(d.length<2)return;
+ const vals=d.map(h=>h[key]),mn=Math.min(...vals),mx=Math.max(...vals),sp=mx-mn||1,W=300,H=50;
+ const p=vals.map((y,i)=>[i*W/(vals.length-1),H-6-(y-mn)/sp*(H-12)]);
+ let dd=`M${p[0][0].toFixed(1)},${p[0][1].toFixed(1)}`;
+ for(let i=1;i<p.length;i++){const[x0,y0]=p[i-1],[x1,y1]=p[i],m=((x0+x1)/2).toFixed(1);dd+=` C${m},${y0.toFixed(1)} ${m},${y1.toFixed(1)} ${x1.toFixed(1)},${y1.toFixed(1)}`;}
+ const el=$(sel);el.querySelector('.ln').setAttribute('d',dd);el.querySelector('.ar').setAttribute('d',dd+` L${W},${H} L0,${H} Z`);
+}
+
+/* Charts: Radar (Overview) + Line (Analytics) */
+const radarChart=new Chart($('#radar'),{
+ type:'radar',
+ data:{labels:['Suhu','RH','NH3','CH4'],datasets:[{label:'Skor Aman',data:[90,90,90,90],fill:true,backgroundColor:'rgba(74,222,128,.24)',borderColor:'#2E7D32',borderWidth:2,pointRadius:3,pointBackgroundColor:'#4ADE80'}]},
+ options:{responsive:true,maintainAspectRatio:false,animation:false,plugins:{legend:{display:false}},scales:{r:{min:0,max:100,ticks:{display:false},grid:{color:'rgba(120,140,120,.2)'},angleLines:{color:'rgba(120,140,120,.2)'}}}}
+});
+const grad=c=>({chart})=>{const a=chart.chartArea;if(!a)return c+'22';const g=chart.ctx.createLinearGradient(0,a.top,0,a.bottom);g.addColorStop(0,c+'55');g.addColorStop(1,c+'05');return g;};
+const ds=(label,c,axis)=>({label,data:[],borderColor:c,backgroundColor:grad(c),yAxisID:axis,fill:true,tension:.4,pointRadius:0,borderWidth:2});
+const chart=new Chart($('#chart'),{type:'line',data:{labels:[],datasets:[ds('Suhu (°C)','#D97706','y'),ds('RH (%)','#0D9488','y'),ds('NH3 (ppm)','#4F46E5','y1'),ds('CH4 (ppm)','#DC2626','y1')]},
+ options:{responsive:true,maintainAspectRatio:false,animation:false,interaction:{mode:'index',intersect:false},
+  plugins:{legend:{position:'top',labels:{usePointStyle:true,boxWidth:8}}},
+  scales:{x:{grid:{display:false},ticks:{maxTicksLimit:6}},y:{position:'left'},y1:{position:'right',grid:{display:false}}}}});
+
+function updateChart(){
+ const cut=S.range==='all'?0:Date.now()-(+S.range)*60000;
+ const r=S.hist.filter(h=>h.ts>=cut);
+ chart.data.labels=r.map(h=>new Date(h.ts).toLocaleTimeString('id-ID',{hour12:false}));
+ ['t','rh','nh3','ch4'].forEach((k,i)=>chart.data.datasets[i].data=r.map(h=>h[k]));
+ chart.update('none');
+}
+function applyFilter(){
+ chart.data.datasets.forEach((d,i)=>chart.setDatasetVisibility(i,S.filter==='all'||(S.filter==='th'?i<2:i>=2)));
+ chart.options.scales.y.display=S.filter!=='gas';
+ chart.options.scales.y1.display=S.filter!=='th';
+ updateChart();
+}
+function applyTheme(dark){
+ document.documentElement.dataset.theme=dark?'dark':'light';
+ $('#theme').textContent=dark?'☀️':'🌙';
+ const cs=getComputedStyle(document.documentElement),g=p=>cs.getPropertyValue(p).trim();
+ chart.options.scales.x.ticks.color=g('--muted');chart.options.scales.y.ticks.color=g('--muted');
+ chart.options.scales.y1.ticks.color=g('--muted');chart.options.scales.y.grid.color=g('--line');
+ chart.options.plugins.legend.labels.color=g('--text');chart.update('none');
+ radarChart.options.scales.r.pointLabels.color=g('--text');
+ radarChart.data.datasets[0].borderColor=dark?'#4ADE80':'#2E7D32';
+ radarChart.update('none');
+}
+
+/* Render */
+function render(){
+ const v=S.v,st=SL[S.status];
+ $('#esp-dot').className='rail-dot'+(S.online?'':' off');
+ $('#rail-dot').className='rail-dot'+(S.online?'':' off');
+ $('#esp-txt').textContent=S.online?'ESP32 Online':'ESP32 Offline';
+ $('#mode').textContent=S.manual?'MANUAL':'AUTO';
+ $('#mode').className='badge'+(S.manual?' man':'');
+ $$('#eco button').forEach(b=>b.classList.toggle('on',(b.dataset.v==='eco')===S.eco));
+ $('#sim').textContent='Simulasi: '+(S.sim?'ON':'OFF');
+ $('#sim').classList.toggle('on',S.sim);
+ $('#eco-sw').checked=S.eco;$('#manual').checked=S.manual;
+ ['heater','intake','exhaust'].forEach(k=>{const i=$('#m-'+k);i.checked=S.manual?S.man[k]:S.act[k];i.disabled=!S.manual;});
+
+ $('#hero-t').textContent=STAT[st];
+ $('#hero-m').textContent=!S.online?'Koneksi ESP32 terputus. Menampilkan data terakhir.':S.issues.join(' · ');
+ $('#orb').className='glow-orb'+(st===0?'':st===1?' warn':' danger');
+ $('#assistant-msg').textContent=st===0
+  ?'Semua parameter berada di zona ideal. Sistem menjaga kestabilan kandang secara otomatis.'
+  :st===1?'Perhatian: '+S.issues[0]+'. Pantau grafik atau aktifkan kontrol manual bila perlu.'
+  :'DARURAT: '+S.issues[0]+'. Proteksi aktif mematikan Heater & menyalakan kedua kipas!';
+ $('#radar-pill').textContent=S.status;
+ $('#radar-pill').className='pill-status '+CLS[st];
+
+ ['heater','exhaust','intake'].forEach(k=>{
+  $('#h-'+k).textContent=S.act[k]?'ON':'OFF';
+  $('#chip-'+k).classList.toggle('on',S.act[k]);
+ });
+
+ const lvT=v.t>=32&&v.t<=35?0:(v.t<28||v.t>37?2:1),lvR=v.rh>=60&&v.rh<=70?0:1,lvN=v.nh3<=20?0:v.nh3<=25?1:2,lvC=v.ch4<500?0:v.ch4<1000?1:2;
+ $('#v-t').textContent=v.t.toFixed(1);$('#v-h').textContent=v.rh.toFixed(1);
+ $('#tr-t').textContent=v.t.toFixed(1)+' °C';$('#tr-h').textContent=v.rh.toFixed(1)+' %';
+ $('#lbl-t').textContent=LT[lvT];$('#lbl-h').textContent=LT[lvR];
+ $('#dot-t').className='callout-dot '+(DC[lvT]||'');$('#dot-h').className='callout-dot '+(DC[lvR]||'');
+ $('#gn-nh3').textContent=v.nh3.toFixed(1);$('#gn-ch4').textContent=Math.round(v.ch4);
+ $('#p-n').textContent=LT[lvN];$('#p-n').className='pill-status '+CLS[lvN];
+ $('#p-c').textContent=LT[lvC];$('#p-c').className='pill-status '+CLS[lvC];
+ $('#kpi-sp').textContent=S.sp.toFixed(1)+'°';$('#kpi-alerts').textContent=S.logs.length;
+
+ spark('#sp-t','t');spark('#sp-h','rh');
+ const sT=cl(100-Math.abs(v.t-33.5)*14,15,100);
+ const sR=cl(100-Math.abs(v.rh-65)*3.2,15,100);
+ const sN=cl(100-(v.nh3/35)*100,10,100);
+ const sC=cl(100-(v.ch4/1200)*100,10,100);
+ radarChart.data.datasets[0].data=[sT,sR,sN,sC];
+ radarChart.update('none');
+
+ const sr=$('#sp-r'),sn=$('#sp-n');
+ if(document.activeElement!==sr)sr.value=S.sp;
+ if(document.activeElement!==sn)sn.value=S.sp.toFixed(1);
+ $('#sp-val').textContent=S.sp.toFixed(1);
+ $('#relays').innerHTML=['heater','exhaust','intake'].map(k=>`<div class="relay"><div><b>${RN[k]}</b><small>Relay aktif LOW</small></div><span class="pill-status ${S.act[k]?'p-safe':'p-muted'}">${S.act[k]?'ON · LOW':'OFF · HIGH'}</span></div>`).join('');
+
+ if(S.dirty){
+  const empty='<tr><td colspan="4" class="mut">Belum ada kejadian</td></tr>';
+  $('#log-body').innerHTML=S.logs.map(l=>`<tr><td class="mut">${new Date(l.ts).toLocaleTimeString('id-ID',{hour12:false})}</td><td>${l.trig}</td><td><span class="pill-status ${CLS[SL[l.st]]}">${LT[SL[l.st]]}</span></td><td>${l.act}</td></tr>`).join('')||empty;
+  $('#log-mini').innerHTML=S.logs.slice(0,4).map(l=>`<div class="log-item"><span class="t">${new Date(l.ts).toLocaleTimeString('id-ID',{hour12:false})}</span><span class="m">${l.trig}</span><span class="pill-status ${CLS[SL[l.st]]}">${LT[SL[l.st]]}</span></div>`).join('')||'<div class="mut">Belum ada kejadian</div>';
+  S.dirty=false;
+ }
+}
+
+async function loadHourlyDbTable(){
+ const dateStr=$('#db-date').value;if(!dateStr)return;
+ $('#db-summary-meta').textContent='Memuat data dari Supabase...';
+ const rows=await fetchHourlySummary(dateStr);
+ const body=$('#db-summary-body');
+ if(!rows.length){$('#db-summary-meta').textContent=`Tidak ada log di Supabase untuk ${dateStr}.`;body.innerHTML='<tr><td colspan="6" class="mut">Belum ada data.</td></tr>';return;}
+ $('#db-summary-meta').textContent=`Menampilkan ${rows.length} bucket jam untuk ${dateStr}.`;
+ body.innerHTML=rows.map(r=>`<tr><td>${r.hour}</td><td>${r.avgTemp} °C</td><td>${r.avgHum} %</td><td>${r.avgNh3} ppm</td><td>${r.avgCh4} ppm</td><td>${r.alerts}</td></tr>`).join('');
+}
+
+function toast(m){const t=$('#toast');t.textContent=m;t.classList.add('show');clearTimeout(S.tt);S.tt=setTimeout(()=>t.classList.remove('show'),2200);}
+function decide(){control();evalLog();render();publishControlState();}
+function setEco(v){S.eco=v;toast(v?'Mode ECO: sampling 5 detik':'Mode NORMAL: sampling 2 detik');loop();render();publishControlState();}
+function setSp(x){const n=parseFloat(x);if(isNaN(n))return;S.sp=Math.round(cl(n,25,36)*10)/10;decide();}
+function loop(){clearInterval(S.timer);S.timer=setInterval(()=>{if(S.online&&S.sim)tick();if(S.page==='analytics')updateChart();render();},S.eco?5000:2000);}
+function go(p){
+ if(!PAGES.includes(p))p='dashboard';S.page=p;
+ $$('.page').forEach(s=>s.hidden=s.id!=='page-'+p);
+ $$('[data-p]').forEach(a=>a.classList.toggle('active',a.dataset.p===p));
+ if(p==='analytics'){chart.resize();updateChart();}
+}
+
+$('#esp').onclick=()=>{S.online=!S.online;toast(S.online?'ESP32 tersambung':'ESP32 terputus (simulasi)');render();};
+$('#sim').onclick=()=>{S.sim=!S.sim;toast(S.sim?'Simulasi aktif':'Simulasi dijeda');render();};
+$('#spike').onclick=()=>{S.spike=25;toast('Demo: lonjakan NH3 & CH4 dimulai');};
+$('#theme').onclick=()=>applyTheme(document.documentElement.dataset.theme!=='dark');
+$$('#eco button').forEach(b=>b.onclick=()=>setEco(b.dataset.v==='eco'));
+$('#eco-sw').onchange=e=>setEco(e.target.checked);
+$('#manual').onchange=e=>{S.manual=e.target.checked;if(S.manual)S.man={...S.act};toast(S.manual?'Mode manual aktif':'Mode otomatis aktif');decide();};
+['heater','intake','exhaust'].forEach(k=>$('#m-'+k).onchange=e=>{S.man[k]=e.target.checked;decide();});
+$('#sp-r').oninput=e=>setSp(e.target.value);$('#sp-n').oninput=e=>setSp(e.target.value);
+$('#sp-n').onblur=()=>{$('#sp-n').value=S.sp.toFixed(1);};
+$('#load-db-btn').onclick=loadHourlyDbTable;
+$$('#filter button').forEach(b=>b.onclick=()=>{S.filter=b.dataset.f;$$('#filter button').forEach(x=>x.classList.toggle('on',x===b));applyFilter();});
+$$('#range button').forEach(b=>b.onclick=()=>{S.range=b.dataset.r;$$('#range button').forEach(x=>x.classList.toggle('on',x===b));updateChart();});
+window.onhashchange=()=>go(location.hash.slice(1));
+
+$('#db-date').value=new Date().toISOString().slice(0,10);
+applyTheme(false);
+for(let i=150;i>0;i--){physics();control();S.hist.push({ts:Date.now()-i*2000,t:S.v.t,rh:S.v.rh,nh3:S.v.nh3,ch4:S.v.ch4});}
+S.prev={...S.act};S.prevStatus=S.status;
+S.logs.unshift({ts:Date.now(),trig:'Sistem dimulai (simulasi)',st:S.status,act:'—'});
+applyFilter();loop();go(location.hash.slice(1));render();loadHourlyDbTable();
+</script>
+</body>
+</html>
